@@ -3,7 +3,7 @@
     "path": "~/Documents/Data Analysis, Mapping & Storytelling/Assignment 1 - Residential Energy/Assignment 1/CensusDataPrep.R",
     "project_path": null,
     "type": "r_source",
-    "hash": "2127507750",
+    "hash": "0",
     "contents": "",
     "dirty": false,
     "created": 1796763690283.0,
@@ -13,15 +13,15 @@
         "tempName": "Untitled1",
         "source_window_id": "",
         "Source": "Source",
-        "cursorPosition": "70,0",
-        "scrollLine": "52"
+        "cursorPosition": "69,82",
+        "scrollLine": "55"
     },
     "folds": "",
-    "lastKnownWriteTime": 1796776485,
+    "lastKnownWriteTime": 1796851415,
     "encoding": "UTF-8",
     "collab_server": "",
     "source_window": "",
-    "last_content_update": 1796776485654,
+    "last_content_update": 1796851415316,
     "read_only": false,
     "read_only_alternatives": []
 }

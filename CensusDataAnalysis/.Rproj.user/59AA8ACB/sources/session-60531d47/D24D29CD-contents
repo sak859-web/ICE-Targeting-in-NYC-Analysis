@@ -17,10 +17,10 @@ nyc_econ <- read_excel("Econ_2024ACS5YR_NTA.xlsx")
 #Targeting to bring in the estimated value, percentage, and the margin of error value for each.
 nyc_demo_trim <- nyc_demo %>%
   select(GeoType, NTAType, GeogName, GeoID, Borough,
-         Pop_2E, Hsp1E, NHspE, WtNHE, BlNHE, AIANNHE, AsnNHE, NHPINHE, OthNHE,
-         Pop_2P, Hsp1P, NHspP, WtNHP, BlNHP, AIANNHP, AsnNHP, NHPINHP, OthNHP,
-         Pop_2M, Hsp1M, NHspM, WtNHM, BlNHM, AIANNHM, AsnNHM, NHPINHM, OthNHM,
-         Pop_2Z, Hsp1Z, NHspZ, WtNHZ, BlNHZ, AIANNHZ, AsnNHZ, NHPINHZ, OthNHZ)
+         Pop_2E, Hsp1E, NHspE, WtNHE, BlNHE, AIANNHE, AsnNHE, NHPINHE, OthNHE, Rc2plNHE,
+         Pop_2P, Hsp1P, NHspP, WtNHP, BlNHP, AIANNHP, AsnNHP, NHPINHP, OthNHP, Rc2plNHP,
+         Pop_2M, Hsp1M, NHspM, WtNHM, BlNHM, AIANNHM, AsnNHM, NHPINHM, OthNHM, Rc2plNHM,
+         Pop_2Z, Hsp1Z, NHspZ, WtNHZ, BlNHZ, AIANNHZ, AsnNHZ, NHPINHZ, OthNHZ, Rc2plNHZ)
 
 #Rename variables to be more intuitive.
 nyc_demo_trim <- nyc_demo_trim %>%
@@ -33,7 +33,8 @@ rename(
   native_pop_num = AIANNHE,
   asian_pop_num = AsnNHE,
   pacific_pop_num = NHPINHE,
-  other_pop_num = OthNHE)
+  other_pop_num = OthNHE,
+  two_plus_pop_num = Rc2plNHE)
 
 nyc_demo_trim <- nyc_demo_trim %>%
 rename(
@@ -45,7 +46,8 @@ rename(
   native_pop_per = AIANNHP,
   asian_pop_per = AsnNHP,
   pacific_pop_per = NHPINHP,
-  other_pop_per = OthNHP)
+  other_pop_per = OthNHP,
+  two_plus_pop_per = Rc2plNHP)
 
 #Select the household income fields we want for our analysis. Fields identified with use of AI.
 #Confidence level: 90% is Census standard: “9 times out of 10, the real number will be in this range”.
