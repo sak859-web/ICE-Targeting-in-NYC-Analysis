@@ -1,0 +1,72 @@
+#Import relevant packages
+library(tidyverse)
+library(janitor)
+library(readr)
+library(tidyr)
+library(ggplot2)
+library(clipr)
+library(readxl)
+library(dplyr)
+
+#Read in the two ACS 5 Year Census (2020-2024) at Neighborhood Tabulation Area (NTA) level from NYC Planning
+nyc_demo <- read_excel("Dem_2024ACS5YR_NTA.xlsx")
+nyc_econ <- read_excel("Econ_2024ACS5YR_NTA.xlsx")
+
+#Select the demographics fields we want for our analysis. Fields identified with use of AI.
+#Confidence level: 90% is Census standard: “9 times out of 10, the real number will be in this range”.
+#Targeting to bring in the estimated value, percentage, and the margin of error value for each.
+nyc_demo_trim <- nyc_demo %>%
+  select(GeoType, NTAType, GeogName, GeoID, Borough,
+         Pop_2E, Hsp1E, NHspE, WtNHE, BlNHE, AIANNHE, AsnNHE, NHPINHE, OthNHE,
+         Pop_2P, Hsp1P, NHspP, WtNHP, BlNHP, AIANNHP, AsnNHP, NHPINHP, OthNHP,
+         Pop_2M, Hsp1M, NHspM, WtNHM, BlNHM, AIANNHM, AsnNHM, NHPINHM, OthNHM,
+         Pop_2Z, Hsp1Z, NHspZ, WtNHZ, BlNHZ, AIANNHZ, AsnNHZ, NHPINHZ, OthNHZ)
+
+#Rename variables to be more intuitive.
+nyc_demo_trim <- nyc_demo_trim %>%
+rename(
+   total_pop_num =  Pop_2E,
+  hisp_pop_num = Hsp1E,
+  nonhisp_pop_num = NHspE,
+  white_pop_num = WtNHE,
+  black_pop_num = BlNHE,
+  native_pop_num = AIANNHE,
+  asian_pop_num = AsnNHE,
+  pacific_pop_num = NHPINHE,
+  other_pop_num = OthNHE)
+
+nyc_demo_trim <- nyc_demo_trim %>%
+rename(
+  total_pop_per =  Pop_2P,
+  hisp_pop_per = Hsp1P,
+  nonhisp_pop_per = NHspP,
+  white_pop_per = WtNHP,
+  black_pop_per = BlNHP,
+  native_pop_per = AIANNHP,
+  asian_pop_per = AsnNHP,
+  pacific_pop_per = NHPINHP,
+  other_pop_per = OthNHP)
+
+#Select the household income fields we want for our analysis. Fields identified with use of AI.
+#Confidence level: 90% is Census standard: “9 times out of 10, the real number will be in this range”.
+#Targeting to bring in the estimated value, percentage, and the margin of error value for each.
+nyc_econ_trim <- nyc_econ %>%
+  select(GeoType, NTAType, GeogName, GeoID, Borough,
+         MnHHIncE, MdHHIncE, PerCapIncE)
+
+#Rename variables to be more intuitive.
+nyc_econ_trim <- nyc_econ_trim %>%
+  rename(
+    mean_hh_income =  MnHHIncE,
+    median_hh_income = MdHHIncE,
+    per_cap_income = PerCapIncE)
+
+#Note: I did not normalize median or mean household income for household size. 
+#Because of this, I would recommend using the per capita income value pre-calculated.
+         
+write.csv(nyc_demo_trim, file = "nyc_demographics_2024ACS5YR.csv", row.names = FALSE)
+write.csv(nyc_econ_trim, file = "nyc_economics_2024ACS5YR.csv", row.names = FALSE)
+
+#Check the stopice data set to make sure all rows have been brought in.
+nyc_stopice <- read_csv("stopicenet_all_fields_17727_rows.csv")
+

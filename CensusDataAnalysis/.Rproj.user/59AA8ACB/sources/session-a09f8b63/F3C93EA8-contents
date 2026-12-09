@@ -1,0 +1,206 @@
+#Import relevant packages
+library(tidyverse)
+library(janitor)
+library(readr)
+library(tidyr)
+library(ggplot2)
+library(clipr)
+
+#Read in the two csv files being used for the analysis
+nyc_emissions <- read_csv("NYC_Greenhouse_Gas_Emissions_Inventory.csv") %>%
+  clean_names()
+#This shows 20 years worth of energy and emissions data at the sector level
+
+building_energy <- read_csv("NYC_Building_Energy_and_Water_Data_Disclosure_for_Local_Law_84_FULL DATA.csv") %>%
+  clean_names()
+#This shows 3 years worth of energy and building performance data, provided at the building level
+
+#Analysis Part I: Evaluate city-wide historical energy and emissions over time
+
+#Select the key fields needed from the energty & emissions inventory 
+#(i.e., energy consumption in MMBtu and emissions with 100 year GWP)
+nyc_emissions_trim <- nyc_emissions %>%
+  select(sectors_sector, sectors_sector, category_label, source_full, source_label,source_units, cy_2024_t_co2e,
+         ends_with("source_mm_btu"), ends_with("100_yr_gwp")) %>% #Based on the data structure, the energy and emissions fields I want end with this syntax
+  select(-starts_with("x2005"), -source_units, - source_label ) %>% #I want to drop the columns not relevant for my analysis
+  filter(sectors_sector == "Stationary Energy",
+         source_full %in% c("#2 fuel oil",
+                            "#4 fuel oil", 
+                            "#6 fuel oil", 
+                            "Biofuel",
+                            "Electricity",
+                            "Natural gas", 
+                            "Steam"))
+          #I also want to filter on only stationary (building) energy, and select unique energy types.
+          #Note: After reviewing the data set, determined the above energy types are the unique ones I want for my analysis.
+
+#Pivot trimmed GHG Inventory so that each year and value combination is a unique row
+nyc_emissions_long <- nyc_emissions_trim %>%
+  pivot_longer(
+    cols = starts_with("cy_"),
+    names_to = c("year", "measure"),
+    names_pattern = "cy_(\\d{4})_(.*)",
+    values_to = "value"
+  ) %>%
+  #Rename the values in the 'measure' column to better reflect the actual value + make 'year' a number 
+  
+  #Do some general clean-up of the variables
+  mutate(measure = recode(measure,
+    "t_co2e_100_yr_gwp" = "Emissions (mtCO2e)",
+    "t_co2e" = "Emissions (mtCO2e)",
+    "source_mm_btu" = "Energy Consumption (MMBtu)")) %>%
+  mutate(year = as.numeric(year))  #Change the year value to be a number vs. character
+
+#Create a summary of all energy consumption by year for commercial and residential buildings
+nyc_energy_sum <- nyc_emissions_long %>%
+  filter(measure == "Energy Consumption (MMBtu)", 
+         category_label %in% c("Commercial and Institutional", "Residential")) %>%
+  group_by(category_label, year) %>%
+  summarize(total_energy = sum(value, na.rm = TRUE), .groups = "drop")
+
+#Create Chart A: Total Energy Consumption Over Time (Across Energy Types)
+#Note: I did not use, but created for exploration of energy trends over time.
+energy_over_time_graph <- ggplot(nyc_energy_sum) +
+  geom_line(aes(x = year, y = total_energy, color = category_label)) +
+  #Create and style the axes
+  scale_y_continuous(
+    limits = c(0,500000000),
+    labels = scales::unit_format(scale = 1/1000000, unit="M")) +
+    scale_x_continuous(breaks = seq(2005, 2024, by = 1))+
+  #Create and style the legend
+  labs(
+    title = "Total Energy Consumption over Time",
+    subtitle = "Residential vs. Commercial Buildings, 2005 to 2024",
+    x = "Year",
+    y = "Total Energy Consumption (MMBtu)",
+    caption = "Source: nyc open data"
+  )+
+  scale_color_discrete(
+    name = "Building Type", 
+    breaks = c("Commercial and Institutional", "Residential"),
+    labels = c("Commercial", "Residential")
+  )+
+  theme_minimal()
+energy_over_time_graph #print the chart
+
+#Create a summary of all emissions by year for commercial and residential buildings
+nyc_ghg_sum <- nyc_emissions_long %>%
+  filter(measure == "Emissions (mtCO2e)", 
+         category_label %in% c("Commercial and Institutional", "Residential")) %>%
+  group_by(category_label, year) %>%
+  summarize(total_ghg = sum(value, na.rm = TRUE), .groups = "drop")
+
+#Create Chart B: Total Emissions Over Time (Across Energy Types)
+emissions_over_time_graph <- ggplot(nyc_ghg_sum) +
+  geom_line(aes(x = year, y = total_ghg, color = category_label)) +
+  #Create and style the axes
+  scale_y_continuous(
+    limits = c(0,22000000),
+    labels = scales::unit_format(scale = 1/1000000, unit="M")) +
+  scale_x_continuous(breaks = seq(2005, 2024, by = 1))+
+  #Create and style the legend
+  labs(
+    title = "Commercial building emissions have declined two times more than residential over the same period",
+    subtitle = "GHG Emissions for Residential vs. Commercial Buildings, 100-year GWP, 2005 to 2024",
+    x = NULL,
+    y = "Total Emissions (mtCO2e)",
+  )+
+  scale_color_discrete(
+    name = "Building Type", 
+    breaks = c("Commercial and Institutional", "Residential"),
+    labels = c("Commercial", "Residential")
+  )+
+  theme_minimal()+
+  theme(plot.title = element_text(size = 12, face = "bold"),
+    plot.subtitle = element_text(size = 8),
+    panel.grid.minor.y = element_blank(),
+    panel.grid.minor.x = element_blank())
+
+emissions_over_time_graph #print the chart
+
+#Analysis Part II: Evaluate trends in residential buildings
+#Select the electricity and natural gas consumption fields, convert to numbers, 
+#...rename, filter for multi-family houses > 25k sqft and remove incomplete records
+building_energy_res_trim <- building_energy %>%
+  select(calendar_year, property_id, property_name,borough, 
+         primary_property_type_portfolio_manager_calculated,
+         year_built, site_energy_use_k_btu, natural_gas_use_k_btu,
+         largest_property_use_type_gross_floor_area_ft2) %>%
+         #fuel_oil_number_1_use_k_btu,
+         #fuel_oil_number_2_use_k_btu, fuel_oil_number_4_use_k_btu,
+         #fuel_oil_number_5_6_use_k_btu, diesel_number_2_use_k_btu,
+         #propane_use_k_btu,kerosene_use_k_btu,district_steam_use_k_btu,
+         #district_hot_water_use_k_btu, district_chilled_water_use_k_btu,
+  rename(building_area = largest_property_use_type_gross_floor_area_ft2) %>%
+  mutate(building_area = as.numeric(building_area)) %>%
+  rename(electricity_use_k_btu = site_energy_use_k_btu) %>%
+  rename(property_type = primary_property_type_portfolio_manager_calculated) %>%
+  mutate(across(c(natural_gas_use_k_btu, electricity_use_k_btu), as.numeric)) %>%
+  filter(building_area >= 25000,
+         property_type == "Multifamily Housing",
+         !is.na(natural_gas_use_k_btu),
+         !is.na(electricity_use_k_btu))
+#Note: I wanted to filter for buildings over 25000 sq ft because these would be in-scope for LL97 
+
+#Calculate the energy intensity values for natural gas and electricity by building
+building_energy_res_trim_2 <- building_energy_res_trim %>%
+  mutate(elec_eui = electricity_use_k_btu / building_area,
+         natgas_eui = natural_gas_use_k_btu / building_area)
+#Note: EUI values are in kBTU
+
+#Summarize by year, by building type, and energy type
+building_energy_sum_1 <- building_energy_res_trim_2 %>%
+  group_by(calendar_year,borough) %>%
+  summarize(
+    total_count = n(),
+    average_elec_eui = mean(elec_eui),
+    average_natgas_eui = mean(natgas_eui)) %>%
+  filter(!is.na(borough))
+#Given how large the data set is, I am okay with dropping any values where the borough is not listed
+
+
+#Use datawrapper to show energy intensity changes over time, by borough
+write_clip(building_energy_sum_1)
+
+#Analysis Part III: Evaluate trends in commercial buildings 
+#Note: I did not use this data since I did not feel there was a signficant enought sample size
+#Select the electricity and natural gas consumption fields, convert to numbers, 
+#...rename, filter for multi-family houses > 25k sqft and remove incomplete records
+building_energy_com_trim <- building_energy %>%
+  select(calendar_year, property_id, property_name,borough, 
+         primary_property_type_portfolio_manager_calculated,
+         year_built, site_energy_use_k_btu, natural_gas_use_k_btu,
+         largest_property_use_type_gross_floor_area_ft2) %>%
+  #fuel_oil_number_1_use_k_btu,
+  #fuel_oil_number_2_use_k_btu, fuel_oil_number_4_use_k_btu,
+  #fuel_oil_number_5_6_use_k_btu, diesel_number_2_use_k_btu,
+  #propane_use_k_btu,kerosene_use_k_btu,district_steam_use_k_btu,
+  #district_hot_water_use_k_btu, district_chilled_water_use_k_btu,
+  rename(building_area = largest_property_use_type_gross_floor_area_ft2) %>%
+  mutate(building_area = as.numeric(building_area)) %>%
+  rename(electricity_use_k_btu = site_energy_use_k_btu) %>%
+  rename(property_type = primary_property_type_portfolio_manager_calculated) %>%
+  mutate(across(c(natural_gas_use_k_btu, electricity_use_k_btu), as.numeric)) %>%
+  filter(building_area >= 25000,
+         property_type == c("Office","Financial Office","Mixed Use Property"),
+         !is.na(natural_gas_use_k_btu),
+         !is.na(electricity_use_k_btu))
+
+#Calculate the energy intensity values for natural gas and electricity by building
+building_energy_com_trim_2 <- building_energy_com_trim %>%
+  mutate(elec_eui = electricity_use_k_btu / building_area,
+         natgas_eui = natural_gas_use_k_btu / building_area)
+#EUI values are in kBTU
+
+#Summarize by year, by building type, and energy type
+building_energy_sum_2 <- building_energy_com_trim_2 %>%
+  group_by(calendar_year, borough) %>%
+  summarize(
+    total_count = n(),
+    average_elec_eui = mean(elec_eui),
+    average_natgas_eui = mean(natgas_eui)) %>%
+  filter(!is.na(borough))
+  
+#Use datawrapper to show energy intensity changes over time, by borough
+write_clip(building_energy_sum_2)
+
